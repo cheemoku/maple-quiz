@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>楓星知識王・聖誕抽獎</title>
+<style>
+@font-face{font-family:"jf-openhuninn";src:url("fonts/jf-openhuninn-2.1.woff") format("woff");font-display:swap}
+:root{--bg:#fff6e5;--ink:#2a2640;--pri:#ff8a1f;--pri-d:#d96a00;--red:#d63a3a;--green:#2e9d57;--k:#3a2f4a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"jf-openhuninn","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow:hidden}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+.stage{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:28px 24px;display:flex;flex-direction:column;align-items:center;gap:18px;min-height:100vh}
+h1{margin:0;font-size:56px;color:var(--pri);text-shadow:4px 4px 0 #4a2a00;letter-spacing:4px}
+.tag{display:inline-block;margin-top:6px;background:var(--green);color:#fff;border:3px solid #1b5e37;box-shadow:3px 3px 0 #1b5e37;padding:2px 16px;font-size:22px}
+.row{display:flex;align-items:center;gap:28px}
+canvas.px{image-rendering:pixelated}
+.screen{width:640px;max-width:90vw;height:170px;border:6px solid var(--k);box-shadow:8px 8px 0 rgba(58,47,74,.3);
+  background:repeating-linear-gradient(90deg,var(--red) 0 16px,#fff 16px 32px) top/100% 10px no-repeat,#fff;
+  display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:700;padding:16px 20px 6px;text-align:center;overflow:hidden;white-space:nowrap}
+.screen.win{color:var(--red);animation:pop .5s}
+@keyframes pop{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+.btn{font:inherit;font-size:30px;font-weight:700;color:#fff;background:var(--pri);border:5px solid var(--k);box-shadow:0 7px 0 var(--k);padding:10px 36px;cursor:pointer}
+.btn:active{transform:translateY(5px);box-shadow:0 2px 0 var(--k)}
+.btn[disabled]{opacity:.5;cursor:default}
+.winners{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:flex-start;min-height:86px}
+.w{background:#fff;border:4px solid var(--k);box-shadow:5px 5px 0 rgba(58,47,74,.3);padding:10px 22px;font-size:30px;font-weight:700}
+.w b{color:var(--pri-d);margin-right:10px}
+.info{font-size:20px;color:#6f6a85}
+.setup{position:fixed;right:16px;bottom:16px;z-index:5;width:340px;background:#fff;border:4px solid var(--k);padding:12px;font-size:15px}
+.setup[hidden]{display:none}
+.setup textarea{width:100%;height:180px;font:inherit;font-size:15px}
+.setup button{font:inherit;margin-top:6px}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="stage">
+  <div class="row"><canvas class="px" id="cat1" width="18" height="18" style="width:108px;height:108px"></canvas>
+    <div style="text-align:center"><h1>楓星知識王</h1><span class="tag">聖誕抽獎</span></div>
+    <canvas class="px" id="cat2" width="18" height="18" style="width:108px;height:108px"></canvas></div>
+  <div class="screen" id="screen">準備抽獎！</div>
+  <button class="btn" id="go">抽出第 1 位</button>
+  <div class="winners" id="winners"></div>
+  <div class="info" id="info"></div>
+</div>
+<div class="setup" id="setup">
+  <b>從資料庫載入</b>（只會載入完成 15 題、拿到稱號的玩家）<br>
+  <input id="key" type="password" placeholder="抽獎密碼" autocomplete="off" style="width:150px;font:inherit"> <button id="fetch">載入名單</button>
+  <div id="fetchMsg" style="margin:4px 0 8px;color:#6f6a85">　</div>
+  <b>參賽名單</b>（也可以自己貼，一行一個暱稱，重複的會自動去掉）<br>
+  <textarea id="list"></textarea>
+  <label>抽出人數 <input id="howmany" type="number" min="1" max="20" value="3" style="width:60px"></label>
+  <button id="load">套用名單</button> <button id="reset">重新開始</button>
+  <div style="color:#6f6a85;margin-top:6px">按鍵盤 <b>S</b> 可以隱藏或顯示這個設定框，直播時記得藏起來。</div>
+</div>
+<script>
+var XPAL = {"G": "#2e9d57", "g": "#1b5e37", "R": "#d63a3a", "r": "#8a4b1f", "W": "#ffffff", "K": "#3a2f4a", "Y": "#ffc94a", "y": "#e08a1e", "B": "#2f7fe0", "O": "#ff8a1f", "o": "#d9531e", "w": "#d9dde6", "P": "#ff9fb2", "C": "#ffb300", "c": "#c98a00", "S": "#f5f5f5"};
+var PX_MAI = ["........RRR.......", ".......RRRRR.SS...", "......RRRRRRRSS...", ".K...SSSSSSSS...K.", "KYK.SSSSSSSSSS.KYK", "KYYKKKKKKKKKKKKYYK", "KYYYYyYYYYYyYYYYYK", "KYyYYYYYYYYYYYYyYK", "KYYYKKYYYYYYKKYYYK", "KYYYKKYYYYYYKKYYYK", "KPPYYYYYKKYYYYYPPK", "KYYYYYYKYYKYYYYYYK", ".KYYYYYYYYYYYYYYK.", "..KKYYYYYYYYYYKK..", "..KYYWWWWWWWWYYK..", "..KYyYWWWWWWYyYK..", "..KYYKWWKKWWKYYK..", "...KKKKKKKKKKKK..."], PX_MIGO = ["........RRR.......", ".......RRRRR.SS...", "......RRRRRRRSS...", ".K...SSSSSSSS...K.", "KWK.SSSSSSSSSS.KWK", "KWWKKKKKKKKKKKKWWK", "KWWWWwWWWWWwWWWWWK", "KWwWWWWWWWWWWWWwWK", "KWWWKKWWWWWWKKWWWK", "KWWWKKWWWWWWKKWWWK", "KPPWWWWWKKWWWWWPPK", "KWWWWWWKWWKWWWWWWK", ".KWWWWWWWWWWWWWWK.", "..KKWWWWWWWWWWKK..", "..KSSSSSSSSSSSSK..", "..KSwSSSSSSSSwSK..", "..KSSKSSKKSSKSSK..", "...KKKKKKKKKKKK..."], PX_LEAF = ["....O....", ".O.OOO.O.", ".OOOOOOO.", "OOOOoOOOO", ".OOOoOOO.", "..OOoOO..", "...OoO...", "....r....", "....r...."];
+function drawArt(g, rows, x, y, sc, alpha) {
+  g.save(); if (alpha != null) g.globalAlpha = alpha;
+  for (var i = 0; i < rows.length; i++) for (var j = 0; j < rows[i].length; j++) {
+    var ch = rows[i][j]; if (ch === '.') continue; g.fillStyle = XPAL[ch]; g.fillRect(x + j * sc, y + i * sc, sc, sc);
+  }
+  g.restore();
+}
+drawArt(document.getElementById('cat1').getContext('2d'), PX_MAI, 0, 0, 1);
+drawArt(document.getElementById('cat2').getContext('2d'), PX_MIGO, 0, 0, 1);
+
+var names = [], winners = [], target = 3, busy = false;
+var $ = function (id) { return document.getElementById(id); };
+function rnd(n) { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }   // 瀏覽器內建的安全亂數
+function load() {
+  var seen = {}; names = [];
+  $('list').value.split(/\r?\n/).forEach(function (t) { t = t.trim(); if (t && !seen[t]) { seen[t] = 1; names.push(t); } });
+  target = Math.max(1, Math.min(20, parseInt($('howmany').value, 10) || 3));
+  reset();
+}
+function reset() {
+  winners = []; $('winners').innerHTML = ''; $('screen').textContent = '準備抽獎！'; $('screen').classList.remove('win');
+  update();
+}
+function update() {
+  var left = names.length - winners.length;
+  $('info').textContent = '參賽人數 ' + names.length + ' 人';
+  var b = $('go');
+  if (names.length && winners.length >= target) { b.textContent = '抽獎結束'; b.disabled = true; }
+  else if (left <= 0) { b.textContent = names.length ? '沒有可以抽的人了' : '請先載入或貼上參賽名單'; b.disabled = true; }
+  else { b.textContent = '抽出第 ' + (winners.length + 1) + ' 位'; b.disabled = busy; }
+}
+var ac = null;
+function tone(f, t, len, vol) {
+  var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len + 0.05);
+}
+function tick() { if (ac) tone(1760, ac.currentTime, 0.06, 0.05); }
+function fanfare() { if (!ac) return; var t = ac.currentTime; [[1046.5, 0], [1318.5, .12], [1568, .24], [2093, .4]].forEach(function (n) { tone(n[0], t + n[1], .9, .12); }); }
+function go() {
+  if (busy) return;
+  var pool = names.filter(function (n) { return winners.indexOf(n) < 0; });
+  if (!pool.length || winners.length >= target) return;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
+  busy = true; update();
+  var winner = pool[rnd(pool.length)];       // 先決定結果，動畫只是展示
+  var scr = $('screen'); scr.classList.remove('win');
+  var start = performance.now(), dur = 4200, last = 0;
+  (function step(now) {
+    var p = Math.min(1, (now - start) / dur), gap = 50 + 450 * p * p * p;   // 越轉越慢
+    if (now - last >= gap) { last = now; scr.textContent = pool[rnd(pool.length)]; tick(); }
+    if (p < 1) return requestAnimationFrame(step);
+    scr.textContent = winner; void scr.offsetWidth; scr.classList.add('win'); fanfare();
+    winners.push(winner);
+    var d = document.createElement('div'); d.className = 'w';
+    var b = document.createElement('b'); b.textContent = '#' + winners.length; d.append(b, document.createTextNode(winner));
+    $('winners').append(d);
+    busy = false; update();
+  })(start);
+}
+$('go').addEventListener('click', go);
+$('load').addEventListener('click', load);
+var API_URL = 'https://bgzxkhnjnvqvchmnzlyc.supabase.co/functions/v1/api';
+function fetchList() {
+  var key = $('key').value.trim(), msg = $('fetchMsg'), btn = $('fetch');
+  if (!key) { msg.style.color = '#d63a3a'; msg.textContent = '請先輸入抽獎密碼'; return; }
+  btn.disabled = true; msg.style.color = '#6f6a85'; msg.textContent = '載入中…';
+  fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'drawlist', key: key }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d || !d.ok) { msg.style.color = '#d63a3a'; msg.textContent = (d && d.message) || '載入失敗，請再試一次'; return; }
+      $('list').value = d.names.join('\n');
+      load();
+      msg.style.color = '#1b5e37';
+      msg.textContent = '已載入完成作答 ' + d.count + ' 人（報名總數 ' + d.playerCount + ' 人）';
+    })
+    .catch(function () { msg.style.color = '#d63a3a'; msg.textContent = '連不到伺服器，請檢查網路後再試，或改用手動貼上'; })
+    .then(function () { btn.disabled = false; });
+}
+$('fetch').addEventListener('click', fetchList);
+$('key').addEventListener('keydown', function (e) { if (e.key === 'Enter') fetchList(); });
+$('reset').addEventListener('click', reset);
+document.addEventListener('keydown', function (e) { if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return; if (e.key === 's' || e.key === 'S') $('setup').hidden = !$('setup').hidden; });
+update();
+
+// 飄雪＋小楓葉
+(function () {
+  var cv = $('snow'), g = cv.getContext('2d'), W, H, fl = [];
+  function size() { W = cv.width = innerWidth; H = cv.height = innerHeight; } size(); addEventListener('resize', size);
+  for (var i = 0; i < 60; i++) fl.push({ x: Math.random() * W, y: Math.random() * H, r: 2 + Math.random() * 3, v: .4 + Math.random() * .8, p: Math.random() * 6 });
+  (function loop() {
+    g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.95)'; g.strokeStyle = 'rgba(190,170,140,.4)';
+    fl.forEach(function (f, i) {
+      f.y += f.v; f.p += .02; f.x += Math.sin(f.p) * .5; if (f.y > H + 10) { f.y = -10; f.x = Math.random() * W; }
+      if (i % 5 === 0) drawArt(g, PX_LEAF, Math.round(f.x), Math.round(f.y), 3, .8);
+      else { var z = Math.round(f.r) * 2; g.fillRect(Math.round(f.x), Math.round(f.y), z, z); g.strokeRect(Math.round(f.x) - .5, Math.round(f.y) - .5, z + 1, z + 1); }
+    });
+    requestAnimationFrame(loop);
+  })();
+})();
+</script>
+</body>
+</html>
